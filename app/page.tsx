@@ -19,6 +19,26 @@ export default function Home() {
   const pendingResponse = useRef("");
   const manuallyStopped = useRef(false);
 
+function testVoice() {
+  const synth = window.speechSynthesis;
+
+  synth.cancel();
+
+  const message = new SpeechSynthesisUtterance(
+    "Olá! Aqui é o JARVIS. Estou testando minha voz."
+  );
+
+  message.lang = "pt-BR";
+  message.rate = 1;
+  message.volume = 1;
+
+  message.onstart = () => setStatus("Teste de voz iniciado...");
+  message.onend = () => setStatus("Teste de voz concluído");
+  message.onerror = () => setStatus("Falha no teste de voz");
+
+  synth.speak(message);
+}
+
   function speak(text: string) {
     const synth = window.speechSynthesis;
 
