@@ -15,20 +15,25 @@ export default function Home() {
   const [transcript, setTranscript] = useState("");
   const [status, setStatus] = useState("Pronto para conversar");
 
-  function speak(text: string) {
-    if (!("speechSynthesis" in window)) {
-      setStatus("Áudio não suportado neste navegador");
+  function speak(text: string, onEnd?: () => void) {
+    const synth = window.speechSynthesis;
+
+    if (!synth) {
+      setStatus("Áudio não disponível");
       return;
     }
-
-    window.speechSynthesis.cancel();
 
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = "pt-BR";
     utterance.rate = 1;
     utterance.pitch = 0.9;
+    utterance.volume = 1;
 
-    window.speechSynthesis.speak(utterance);
+    utterance.onstart = () => setStatus("JARVIS está falando...");
+    utterance.onend = () => onEnd?.();
+    utterance.onerror = () => setStatus("Erro ao reproduzir áudio");
+
+    synth.speak(utterance);
   }
 
   function startListening() {
@@ -37,7 +42,7 @@ export default function Home() {
       window.webkitSpeechRecognition;
 
     if (!Recognition) {
-      setStatus("Reconhecimento de voz não disponível neste Safari");
+      setStatus("Reconhecimento de voz não disponível");
       return;
     }
 
@@ -54,42 +59,48 @@ export default function Home() {
 
     recognition.onresult = (event: any) => {
       const text = event.results[0][0].transcript;
-
       setTranscript(text);
-      setStatus("Preparando resposta...");
 
-      const answer =
-        "Entendi o que você disse. Meu sistema de inteligência artificial ainda está sendo conectado. Estou evoluindo para me tornar seu assistente pessoal.";
-
-      speak(answer);
+      speak(
+        "Entendi o que você disse. Meu sistema de inteligência artificial ainda está sendo conectado. Estou evoluindo para me tornar seu assistente pessoal."
+      );
     };
 
     recognition.onerror = (event: any) => {
-      setStatus("Erro no reconhecimento: " + event.error);
       setListening(false);
+      setStatus("Erro no microfone: " + event.error);
     };
 
     recognition.onend = () => {
       setListening(false);
 
-      if (window.speechSynthesis.speaking) {
-        setStatus("Respondendo...");
-      } else {
+      if (!window.speechSynthesis.speaking) {
         setStatus("Pronto para conversar");
       }
     };
 
-    try {
-      recognition.start();
-    } catch {
-      setListening(false);
-      setStatus("Não foi possível iniciar o microfone. Tente novamente.");
-    }
-  }
+    // Primeiro libera o áudio através do toque do usuário.
+    const unlock = new SpeechSynthesisUtterance(
+      "Áudio do JARVIS ativado."
+    );
 
-  function stopListening() {
-    setListening(false);
-    setStatus("Escuta interrompida");
+    unlock.lang = "pt-BR";
+    unlock.volume = 1;
+
+    unlock.onend = () => {
+      try {
+        recognition.start();
+      } catch {
+        setStatus("Não foi possível iniciar o microfone");
+      }
+    };
+
+    unlock.onerror = () => {
+      setStatus("Não foi possível liberar o áudio");
+    };
+
+    window.speechSynthesis.speak(unlock);
+    setStatus("Ativando áudio...");
   }
 
   return (
@@ -126,14 +137,9 @@ export default function Home() {
         alignItems: "center",
         justifyContent: "center",
         margin: "35px",
-        boxShadow: listening
-          ? "0 0 35px #168bcf"
-          : "0 0 15px #16415b"
+        boxShadow: listening ? "0 0 35px #168bcf" : "0 0 15px #16415b"
       }}>
-        <span style={{
-          fontSize: "65px",
-          color: "#55caff"
-        }}>
+        <span style={{ fontSize: "65px", color: "#55caff" }}>
           {listening ? "🎙️" : "◉"}
         </span>
       </div>
@@ -159,37 +165,22 @@ export default function Home() {
         </div>
       )}
 
-      {!listening ? (
-        <button
-          onClick={startListening}
-          style={{
-            background: "#55caff",
-            color: "#080b14",
-            border: "none",
-            borderRadius: "15px",
-            padding: "18px 30px",
-            fontSize: "16px",
-            fontWeight: "bold"
-          }}
-        >
-          🎙️ FALAR COM JARVIS
-        </button>
-      ) : (
-        <button
-          onClick={stopListening}
-          style={{
-            background: "#b83245",
-            color: "white",
-            border: "none",
-            borderRadius: "15px",
-            padding: "18px 30px",
-            fontSize: "16px",
-            fontWeight: "bold"
-          }}
-        >
-          PARAR
-        </button>
-      )}
+      <button
+        onClick={startListening}
+        disabled={listening}
+        style={{
+          background: "#55caff",
+          color: "#080b14",
+          border: "none",
+          borderRadius: "15px",
+          padding: "18px 30px",
+          fontSize: "16px",
+          fontWeight: "bold",
+          opacity: listening ? 0.5 : 1
+        }}
+      >
+        🎙️ FALAR COM JARVIS
+      </button>
 
       <p style={{
         color: "#65738a",
