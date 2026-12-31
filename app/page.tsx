@@ -251,7 +251,21 @@ function testVoice() {
           ■ PARAR MICROFONE
         </button>
       )}
-
+<button
+  onClick={testVoice}
+  style={{
+    background: "#55caff",
+    color: "#080b14",
+    border: "none",
+    borderRadius: "15px",
+    padding: "15px 25px",
+    fontSize: "16px",
+    fontWeight: "bold",
+    marginTop: "20px"
+  }}
+>
+  🔊 TESTAR VOZ DO JARVIS
+</button>
       <p style={{
         color: "#65738a",
         fontSize: "12px",
