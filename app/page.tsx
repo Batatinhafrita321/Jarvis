@@ -19,27 +19,7 @@ export default function Home() {
   const pendingResponse = useRef("");
   const manuallyStopped = useRef(false);
 
-function testVoice() {
-  const synth = window.speechSynthesis;
-
-  synth.cancel();
-
-  const message = new SpeechSynthesisUtterance(
-    "Olá! Aqui é o JARVIS. Estou testando minha voz."
-  );
-
-  message.lang = "pt-BR";
-  message.rate = 1;
-  message.volume = 1;
-
-  message.onstart = () => setStatus("Teste de voz iniciado...");
-  message.onend = () => setStatus("Teste de voz concluído");
-  message.onerror = () => setStatus("Falha no teste de voz");
-
-  synth.speak(message);
-}
-
-  function speak(text: string) {
+  function testVoice() {
     const synth = window.speechSynthesis;
 
     if (!synth) {
@@ -48,11 +28,39 @@ function testVoice() {
     }
 
     synth.cancel();
+    synth.resume();
 
-    const utterance = new SpeechSynthesisUtterance(text);
+    const message = new SpeechSynthesisUtterance(
+      "Olá! Aqui é o JARVIS. Estou testando minha voz."
+    );
+
+    message.lang = "pt-BR";
+    message.rate = 1;
+    message.volume = 1;
+
+    message.onstart = () => setStatus("Teste de voz iniciado...");
+    message.onend = () => setStatus("Teste de voz concluído");
+    message.onerror = (event) =>
+      setStatus("Falha no teste de voz: " + event.error);
+
+    synth.speak(message);
+  }
+
+  function speak(text: string) {
+    const synth = window.speechSynthesis;
+
+    if (!synth || !text.trim()) {
+      setStatus("Resposta de áudio indisponível");
+      return;
+    }
+
+    synth.cancel();
+
+    const utterance = new SpeechSynthesisUtterance(text.trim());
+
     utterance.lang = "pt-BR";
-    utterance.rate = 1;
-    utterance.pitch = 0.9;
+    utterance.rate = 0.9;
+    utterance.pitch = 1;
     utterance.volume = 1;
 
     utterance.onstart = () => {
@@ -63,11 +71,20 @@ function testVoice() {
       setStatus("Pronto para conversar");
     };
 
-    utterance.onerror = () => {
-      setStatus("Erro ao reproduzir voz");
+    utterance.onerror = (event) => {
+      setStatus("Falha na voz: " + event.error);
     };
 
+    synth.resume();
     synth.speak(utterance);
+
+    window.setTimeout(() => {
+      if (!synth.speaking && !synth.pending) {
+        setStatus(
+          "O Safari não iniciou o áudio. Toque em TESTAR VOZ."
+        );
+      }
+    }, 1500);
   }
 
   function stopListening() {
@@ -147,7 +164,7 @@ function testVoice() {
 
         window.setTimeout(() => {
           speak(response);
-        }, 400);
+        }, 1200);
       } else {
         setStatus("Pronto para conversar");
       }
@@ -251,21 +268,23 @@ function testVoice() {
           ■ PARAR MICROFONE
         </button>
       )}
-<button
-  onClick={testVoice}
-  style={{
-    background: "#55caff",
-    color: "#080b14",
-    border: "none",
-    borderRadius: "15px",
-    padding: "15px 25px",
-    fontSize: "16px",
-    fontWeight: "bold",
-    marginTop: "20px"
-  }}
->
-  🔊 TESTAR VOZ DO JARVIS
-</button>
+
+      <button
+        onClick={testVoice}
+        style={{
+          background: "#55caff",
+          color: "#080b14",
+          border: "none",
+          borderRadius: "15px",
+          padding: "15px 25px",
+          fontSize: "16px",
+          fontWeight: "bold",
+          marginTop: "20px"
+        }}
+      >
+        🔊 TESTAR VOZ DO JARVIS
+      </button>
+
       <p style={{
         color: "#65738a",
         fontSize: "12px",
