@@ -3,32 +3,93 @@
 
 import { useState } from "react";
 
-type Message = {
-  role: "user" | "jarvis";
-  text: string;
-};
+declare global {
+  interface Window {
+    SpeechRecognition?: any;
+    webkitSpeechRecognition?: any;
+  }
+}
 
 export default function Home() {
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      role: "jarvis",
-      text: "Olá! Eu sou o JARVIS. Estou pronto para conversar com você. Como posso ajudar?"
+  const [listening, setListening] = useState(false);
+  const [transcript, setTranscript] = useState("");
+  const [status, setStatus] = useState("Pronto para conversar");
+
+  function speak(text: string) {
+    if (!("speechSynthesis" in window)) {
+      setStatus("Áudio não suportado neste navegador");
+      return;
     }
-  ]);
 
-  const [input, setInput] = useState("");
+    window.speechSynthesis.cancel();
 
-  function sendMessage() {
-    const text = input.trim();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = "pt-BR";
+    utterance.rate = 1;
+    utterance.pitch = 0.9;
 
-    if (!text) return;
+    window.speechSynthesis.speak(utterance);
+  }
 
-    setMessages((current) => [
-      ...current,
-      { role: "user", text }
-    ]);
+  function startListening() {
+    const Recognition =
+      window.SpeechRecognition ||
+      window.webkitSpeechRecognition;
 
-    setInput("");
+    if (!Recognition) {
+      setStatus("Reconhecimento de voz não disponível neste Safari");
+      return;
+    }
+
+    const recognition = new Recognition();
+
+    recognition.lang = "pt-BR";
+    recognition.continuous = false;
+    recognition.interimResults = false;
+
+    recognition.onstart = () => {
+      setListening(true);
+      setStatus("Estou ouvindo...");
+    };
+
+    recognition.onresult = (event: any) => {
+      const text = event.results[0][0].transcript;
+
+      setTranscript(text);
+      setStatus("Preparando resposta...");
+
+      const answer =
+        "Entendi o que você disse. Meu sistema de inteligência artificial ainda está sendo conectado. Estou evoluindo para me tornar seu assistente pessoal.";
+
+      speak(answer);
+    };
+
+    recognition.onerror = (event: any) => {
+      setStatus("Erro no reconhecimento: " + event.error);
+      setListening(false);
+    };
+
+    recognition.onend = () => {
+      setListening(false);
+
+      if (window.speechSynthesis.speaking) {
+        setStatus("Respondendo...");
+      } else {
+        setStatus("Pronto para conversar");
+      }
+    };
+
+    try {
+      recognition.start();
+    } catch {
+      setListening(false);
+      setStatus("Não foi possível iniciar o microfone. Tente novamente.");
+    }
+  }
+
+  function stopListening() {
+    setListening(false);
+    setStatus("Escuta interrompida");
   }
 
   return (
@@ -39,113 +100,104 @@ export default function Home() {
       fontFamily: "Arial, sans-serif",
       display: "flex",
       flexDirection: "column",
-      padding: "20px",
-      maxWidth: "800px",
-      margin: "auto"
+      alignItems: "center",
+      justifyContent: "center",
+      padding: "25px",
+      textAlign: "center"
     }}>
-      <header style={{
-        textAlign: "center",
-        padding: "20px"
+      <h1 style={{
+        color: "#55caff",
+        letterSpacing: "9px",
+        fontSize: "36px"
       }}>
-        <h1 style={{
-          color: "#55caff",
-          letterSpacing: "8px",
-          fontSize: "32px"
-        }}>
-          JARVIS
-        </h1>
-        <p style={{ color: "#8794aa" }}>
-          Seu assistente pessoal
-        </p>
-        <div style={{ color: "#55caff", fontSize: "13px" }}>
-          ● SISTEMA ONLINE
-        </div>
-      </header>
+        JARVIS
+      </h1>
 
-      <section style={{
-        flex: 1,
-        padding: "15px 0",
+      <p style={{ color: "#8794aa" }}>
+        Seu assistente pessoal
+      </p>
+
+      <div style={{
+        width: "180px",
+        height: "180px",
+        borderRadius: "50%",
+        border: "2px solid #55caff",
         display: "flex",
-        flexDirection: "column",
-        gap: "15px"
+        alignItems: "center",
+        justifyContent: "center",
+        margin: "35px",
+        boxShadow: listening
+          ? "0 0 35px #168bcf"
+          : "0 0 15px #16415b"
       }}>
-        {messages.map((message, index) => (
-          <div key={index} style={{
-            alignSelf: message.role === "user"
-              ? "flex-end"
-              : "flex-start",
-            background: message.role === "user"
-              ? "#16415b"
-              : "#111827",
-            border: "1px solid #26364d",
-            borderRadius: "15px",
-            padding: "15px",
-            maxWidth: "85%",
-            lineHeight: 1.5,
-            overflowWrap: "anywhere"
-          }}>
-            <div style={{
-              color: "#55caff",
-              fontSize: "12px",
-              marginBottom: "6px"
-            }}>
-              {message.role === "user" ? "VOCÊ" : "JARVIS"}
-            </div>
-            {message.text}
-          </div>
-        ))}
-      </section>
+        <span style={{
+          fontSize: "65px",
+          color: "#55caff"
+        }}>
+          {listening ? "🎙️" : "◉"}
+        </span>
+      </div>
 
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          sendMessage();
-        }}
-        style={{
-          display: "flex",
-          gap: "10px",
-          padding: "15px 0"
-        }}
-      >
-        <input
-          value={input}
-          onChange={(event) => setInput(event.target.value)}
-          placeholder="Digite sua mensagem..."
-          style={{
-            flex: 1,
-            minWidth: 0,
-            padding: "15px",
-            borderRadius: "12px",
-            border: "1px solid #26364d",
-            background: "#111827",
-            color: "white",
-            outline: "none"
-          }}
-        />
+      <p style={{ color: "#55caff" }}>
+        ● {status}
+      </p>
 
+      {transcript && (
+        <div style={{
+          width: "100%",
+          maxWidth: "450px",
+          padding: "18px",
+          margin: "20px 0",
+          background: "#111827",
+          border: "1px solid #26364d",
+          borderRadius: "15px"
+        }}>
+          <p style={{ color: "#55caff", fontSize: "12px" }}>
+            VOCÊ DISSE
+          </p>
+          {transcript}
+        </div>
+      )}
+
+      {!listening ? (
         <button
-          type="submit"
+          onClick={startListening}
           style={{
             background: "#55caff",
             color: "#080b14",
             border: "none",
-            borderRadius: "12px",
-            padding: "0 18px",
+            borderRadius: "15px",
+            padding: "18px 30px",
+            fontSize: "16px",
             fontWeight: "bold"
           }}
         >
-          Enviar
+          🎙️ FALAR COM JARVIS
         </button>
-      </form>
+      ) : (
+        <button
+          onClick={stopListening}
+          style={{
+            background: "#b83245",
+            color: "white",
+            border: "none",
+            borderRadius: "15px",
+            padding: "18px 30px",
+            fontSize: "16px",
+            fontWeight: "bold"
+          }}
+        >
+          PARAR
+        </button>
+      )}
 
-      <footer style={{
-        textAlign: "center",
+      <p style={{
         color: "#65738a",
-        fontSize: "11px",
-        padding: "10px"
+        fontSize: "12px",
+        marginTop: "35px"
       }}>
-        JARVIS • VERSÃO INICIAL
-      </footer>
+        JARVIS • SISTEMA DE VOZ EXPERIMENTAL
+      </p>
     </main>
   );
 }
