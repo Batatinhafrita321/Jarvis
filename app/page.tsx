@@ -16,19 +16,8 @@ export default function Home() {
   const [status, setStatus] = useState("Pronto para conversar");
 
   const recognitionRef = useRef<any>(null);
-  const activeRef = useRef(false);
-
-  function stopListening() {
-    activeRef.current = false;
-
-    if (recognitionRef.current) {
-      recognitionRef.current.abort();
-      recognitionRef.current = null;
-    }
-
-    setListening(false);
-    setStatus("Microfone desligado");
-  }
+  const pendingResponse = useRef("");
+  const manuallyStopped = useRef(false);
 
   function speak(text: string) {
     const synth = window.speechSynthesis;
@@ -55,10 +44,22 @@ export default function Home() {
     };
 
     utterance.onerror = () => {
-      setStatus("Não foi possível reproduzir a voz");
+      setStatus("Erro ao reproduzir voz");
     };
 
     synth.speak(utterance);
+  }
+
+  function stopListening() {
+    manuallyStopped.current = true;
+    pendingResponse.current = "";
+
+    if (recognitionRef.current) {
+      recognitionRef.current.abort();
+    }
+
+    setListening(false);
+    setStatus("Microfone desligado");
   }
 
   function startListening() {
@@ -67,24 +68,24 @@ export default function Home() {
       window.webkitSpeechRecognition;
 
     if (!Recognition) {
-      setStatus("Reconhecimento não disponível neste navegador");
+      setStatus("Reconhecimento não disponível");
       return;
     }
 
-    if (activeRef.current) return;
+    if (recognitionRef.current) return;
+
+    manuallyStopped.current = false;
+    pendingResponse.current = "";
 
     const recognition = new Recognition();
 
     recognition.lang = "pt-BR";
     recognition.continuous = false;
     recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
 
     recognitionRef.current = recognition;
-    activeRef.current = true;
 
     recognition.onstart = () => {
-      if (!activeRef.current) return;
       setListening(true);
       setStatus("Estou ouvindo...");
     };
@@ -94,27 +95,13 @@ export default function Home() {
 
       setTranscript(text);
 
-      activeRef.current = false;
-      setListening(false);
-      setStatus("Preparando resposta...");
+      pendingResponse.current =
+        "Olá! Eu ouvi você. Meu sistema de inteligência artificial ainda está sendo conectado. Em breve poderemos conversar de verdade.";
 
-      if (recognitionRef.current === recognition) {
-        recognitionRef.current = null;
-      }
-
-      speak(
-        "Entendi o que você disse. Meu sistema de inteligência artificial ainda está sendo conectado."
-      );
+      setStatus("Encerrando microfone...");
     };
 
     recognition.onerror = (event: any) => {
-      activeRef.current = false;
-      setListening(false);
-
-      if (recognitionRef.current === recognition) {
-        recognitionRef.current = null;
-      }
-
       if (event.error !== "aborted") {
         setStatus("Erro no microfone: " + event.error);
       }
@@ -125,17 +112,30 @@ export default function Home() {
         recognitionRef.current = null;
       }
 
-      if (activeRef.current) {
-        activeRef.current = false;
-        setListening(false);
-        setStatus("Escuta encerrada");
+      setListening(false);
+
+      if (manuallyStopped.current) {
+        setStatus("Microfone desligado");
+        return;
+      }
+
+      const response = pendingResponse.current;
+      pendingResponse.current = "";
+
+      if (response) {
+        setStatus("Preparando voz...");
+
+        window.setTimeout(() => {
+          speak(response);
+        }, 400);
+      } else {
+        setStatus("Pronto para conversar");
       }
     };
 
     try {
       recognition.start();
     } catch {
-      activeRef.current = false;
       recognitionRef.current = null;
       setListening(false);
       setStatus("Não foi possível iniciar o microfone");
@@ -176,7 +176,9 @@ export default function Home() {
         alignItems: "center",
         justifyContent: "center",
         margin: "35px",
-        boxShadow: listening ? "0 0 35px #168bcf" : "0 0 15px #16415b"
+        boxShadow: listening
+          ? "0 0 35px #168bcf"
+          : "0 0 15px #16415b"
       }}>
         <span style={{ fontSize: "65px", color: "#55caff" }}>
           {listening ? "🎙️" : "◉"}
@@ -229,6 +231,14 @@ export default function Home() {
           ■ PARAR MICROFONE
         </button>
       )}
+
+      <p style={{
+        color: "#65738a",
+        fontSize: "12px",
+        marginTop: "35px"
+      }}>
+        JARVIS • SISTEMA DE VOZ EXPERIMENTAL
+      </p>
     </main>
   );
 }
