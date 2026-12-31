@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 declare global {
   interface Window {
@@ -15,7 +15,22 @@ export default function Home() {
   const [transcript, setTranscript] = useState("");
   const [status, setStatus] = useState("Pronto para conversar");
 
-  function speak(text: string, onEnd?: () => void) {
+  const recognitionRef = useRef<any>(null);
+  const activeRef = useRef(false);
+
+  function stopListening() {
+    activeRef.current = false;
+
+    if (recognitionRef.current) {
+      recognitionRef.current.abort();
+      recognitionRef.current = null;
+    }
+
+    setListening(false);
+    setStatus("Microfone desligado");
+  }
+
+  function speak(text: string) {
     const synth = window.speechSynthesis;
 
     if (!synth) {
@@ -23,15 +38,25 @@ export default function Home() {
       return;
     }
 
+    synth.cancel();
+
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = "pt-BR";
     utterance.rate = 1;
     utterance.pitch = 0.9;
     utterance.volume = 1;
 
-    utterance.onstart = () => setStatus("JARVIS está falando...");
-    utterance.onend = () => onEnd?.();
-    utterance.onerror = () => setStatus("Erro ao reproduzir áudio");
+    utterance.onstart = () => {
+      setStatus("JARVIS está falando...");
+    };
+
+    utterance.onend = () => {
+      setStatus("Pronto para conversar");
+    };
+
+    utterance.onerror = () => {
+      setStatus("Não foi possível reproduzir a voz");
+    };
 
     synth.speak(utterance);
   }
@@ -42,65 +67,79 @@ export default function Home() {
       window.webkitSpeechRecognition;
 
     if (!Recognition) {
-      setStatus("Reconhecimento de voz não disponível");
+      setStatus("Reconhecimento não disponível neste navegador");
       return;
     }
+
+    if (activeRef.current) return;
 
     const recognition = new Recognition();
 
     recognition.lang = "pt-BR";
     recognition.continuous = false;
     recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    recognitionRef.current = recognition;
+    activeRef.current = true;
 
     recognition.onstart = () => {
+      if (!activeRef.current) return;
       setListening(true);
       setStatus("Estou ouvindo...");
     };
 
     recognition.onresult = (event: any) => {
       const text = event.results[0][0].transcript;
+
       setTranscript(text);
 
+      activeRef.current = false;
+      setListening(false);
+      setStatus("Preparando resposta...");
+
+      if (recognitionRef.current === recognition) {
+        recognitionRef.current = null;
+      }
+
       speak(
-        "Entendi o que você disse. Meu sistema de inteligência artificial ainda está sendo conectado. Estou evoluindo para me tornar seu assistente pessoal."
+        "Entendi o que você disse. Meu sistema de inteligência artificial ainda está sendo conectado."
       );
     };
 
     recognition.onerror = (event: any) => {
+      activeRef.current = false;
       setListening(false);
-      setStatus("Erro no microfone: " + event.error);
+
+      if (recognitionRef.current === recognition) {
+        recognitionRef.current = null;
+      }
+
+      if (event.error !== "aborted") {
+        setStatus("Erro no microfone: " + event.error);
+      }
     };
 
     recognition.onend = () => {
+      if (recognitionRef.current === recognition) {
+        recognitionRef.current = null;
+      }
+
+      if (activeRef.current) {
+        activeRef.current = false;
+        setListening(false);
+        setStatus("Escuta encerrada");
+      }
+    };
+
+    try {
+      recognition.start();
+    } catch {
+      activeRef.current = false;
+      recognitionRef.current = null;
       setListening(false);
-
-      if (!window.speechSynthesis.speaking) {
-        setStatus("Pronto para conversar");
-      }
-    };
-
-    // Primeiro libera o áudio através do toque do usuário.
-    const unlock = new SpeechSynthesisUtterance(
-      "Áudio do JARVIS ativado."
-    );
-
-    unlock.lang = "pt-BR";
-    unlock.volume = 1;
-
-    unlock.onend = () => {
-      try {
-        recognition.start();
-      } catch {
-        setStatus("Não foi possível iniciar o microfone");
-      }
-    };
-
-    unlock.onerror = () => {
-      setStatus("Não foi possível liberar o áudio");
-    };
-
-    window.speechSynthesis.speak(unlock);
-    setStatus("Ativando áudio...");
+      setStatus("Não foi possível iniciar o microfone");
+    }
   }
 
   return (
@@ -165,30 +204,31 @@ export default function Home() {
         </div>
       )}
 
-      <button
-        onClick={startListening}
-        disabled={listening}
-        style={{
+      {!listening ? (
+        <button onClick={startListening} style={{
           background: "#55caff",
           color: "#080b14",
           border: "none",
           borderRadius: "15px",
           padding: "18px 30px",
           fontSize: "16px",
-          fontWeight: "bold",
-          opacity: listening ? 0.5 : 1
-        }}
-      >
-        🎙️ FALAR COM JARVIS
-      </button>
-
-      <p style={{
-        color: "#65738a",
-        fontSize: "12px",
-        marginTop: "35px"
-      }}>
-        JARVIS • SISTEMA DE VOZ EXPERIMENTAL
-      </p>
+          fontWeight: "bold"
+        }}>
+          🎙️ FALAR COM JARVIS
+        </button>
+      ) : (
+        <button onClick={stopListening} style={{
+          background: "#b83245",
+          color: "white",
+          border: "none",
+          borderRadius: "15px",
+          padding: "18px 30px",
+          fontSize: "16px",
+          fontWeight: "bold"
+        }}>
+          ■ PARAR MICROFONE
+        </button>
+      )}
     </main>
   );
 }
